@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeadZone — Survive Together</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --green:#4ade80;--red:#ef4444;--amber:#f59e0b;--blue:#60a5fa;
+  --dark:#0a0f0a;--panel:rgba(8,14,8,0.92);--border:rgba(74,222,128,0.2);--border2:rgba(74,222,128,0.5);
+  --text:#c8e6c9;--mono:'Share Tech Mono',monospace;--sans:'Barlow',sans-serif;
+}
+html,body{width:100%;height:100%;background:#0a0f0a;overflow:hidden;font-family:var(--sans);color:var(--text);}
+#game-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;cursor:crosshair;}
+
+.screen{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,14,8,0.96);}
+.screen.active{display:flex;}
+
+/* TITLE */
+.title-art{font-family:var(--mono);font-size:clamp(28px,5vw,52px);font-weight:700;color:var(--green);letter-spacing:6px;text-align:center;line-height:1;}
+.title-sub{font-size:13px;letter-spacing:4px;color:rgba(74,222,128,0.4);margin-top:10px;text-align:center;text-transform:uppercase;}
+.title-line{width:280px;height:1px;background:linear-gradient(90deg,transparent,var(--green),transparent);margin:20px auto;}
+.btn{font-family:var(--mono);font-size:14px;font-weight:600;letter-spacing:2px;color:#0a0f0a;background:var(--green);border:none;padding:12px 44px;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:background .2s,transform .1s;display:block;margin:6px auto;text-transform:uppercase;}
+.btn:hover{background:#86efac;transform:scale(1.03);}
+.btn.outline{background:transparent;color:var(--green);border:1px solid var(--border2);clip-path:none;padding:10px 32px;}
+.btn.outline:hover{background:rgba(74,222,128,0.08);}
+
+/* NAME */
+.name-box{background:var(--panel);border:1px solid var(--border2);padding:36px;min-width:300px;text-align:center;}
+.name-box h2{font-family:var(--mono);font-size:18px;color:var(--green);margin-bottom:20px;letter-spacing:3px;}
+.name-box input{width:100%;background:rgba(0,0,0,0.5);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:16px;padding:10px;text-align:center;outline:none;margin-bottom:16px;letter-spacing:2px;}
+.name-box input:focus{border-color:var(--green);}
+
+/* WAITING */
+.wait-box{text-align:center;}
+.wait-box h2{font-family:var(--mono);font-size:22px;color:var(--green);letter-spacing:4px;margin-bottom:14px;}
+.pulse{font-size:24px;color:var(--green);animation:pulse 1.2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.15}}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none;}
+#hud.active{display:block;}
+
+/* Top bar */
+#top-bar{position:absolute;top:0;left:0;right:0;background:rgba(8,14,8,0.88);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;pointer-events:auto;}
+.day-info{font-family:var(--mono);font-size:12px;color:var(--green);letter-spacing:2px;}
+.day-info.night{color:var(--amber);}
+.day-info.horde{color:var(--red);animation:pulse 0.8s infinite;}
+.sky-bar{flex:1;height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;margin:0 20px;}
+.sky-fill{height:100%;border-radius:3px;transition:width .5s,background .5s;}
+.server-info{font-family:var(--mono);font-size:11px;color:rgba(74,222,128,0.4);letter-spacing:1px;}
+
+/* Vitals */
+#vitals{position:absolute;bottom:60px;left:16px;display:flex;flex-direction:column;gap:5px;}
+.vital-row{display:flex;align-items:center;gap:8px;}
+.vital-lbl{font-family:var(--mono);font-size:10px;width:14px;letter-spacing:1px;}
+.vital-bg{width:140px;height:7px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;border:0.5px solid rgba(255,255,255,0.06);}
+.vital-fill{height:100%;border-radius:3px;transition:width .2s;}
+.vital-val{font-family:var(--mono);font-size:10px;color:rgba(200,230,200,0.4);min-width:30px;}
+
+/* Weapon slot */
+#weapon-hud{position:absolute;bottom:60px;right:16px;background:var(--panel);border:1px solid var(--border);padding:10px 16px;text-align:center;}
+.weapon-name{font-family:var(--mono);font-size:13px;color:var(--green);letter-spacing:2px;}
+.ammo-count{font-family:var(--mono);font-size:11px;color:rgba(74,222,128,0.5);margin-top:4px;}
+.weapon-slots{display:flex;gap:6px;margin-top:8px;}
+.wslot{width:32px;height:32px;background:rgba(0,0,0,0.4);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;color:rgba(74,222,128,0.5);cursor:pointer;pointer-events:auto;}
+.wslot.active{border-color:var(--green);color:var(--green);}
+
+/* Compass */
+#compass{position:absolute;top:52px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:11px;color:rgba(74,222,128,0.5);letter-spacing:3px;background:rgba(8,14,8,0.6);padding:3px 12px;border:0.5px solid var(--border);}
+
+/* Crosshair */
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:18px;height:18px;pointer-events:none;}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(74,222,128,0.7);}
+#crosshair::before{left:50%;top:0;transform:translateX(-50%);width:1px;height:7px;}
+#crosshair::after{top:50%;left:0;transform:translateY(-50%);height:1px;width:7px;}
+#crosshair.hit::before,#crosshair.hit::after{background:var(--red);}
+
+/* Announce */
+#announce{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:13px;color:var(--amber);background:rgba(8,14,8,0.85);border:1px solid rgba(245,158,11,0.3);padding:6px 24px;letter-spacing:2px;opacity:0;transition:opacity .3s;white-space:nowrap;text-align:center;}
+#announce.show{opacity:1;}
+
+/* Damage flash */
+#dmg-flash{position:absolute;inset:0;background:rgba(239,68,68,0);pointer-events:none;transition:background .1s;}
+#dmg-flash.hit{background:rgba(239,68,68,0.3);}
+
+/* Kill feed */
+#killfeed{position:absolute;top:58px;right:16px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;}
+.kf-line{font-family:var(--mono);font-size:11px;background:rgba(8,14,8,0.8);border-left:2px solid var(--red);padding:3px 8px;color:var(--text);animation:kffade 3s forwards;}
+@keyframes kffade{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+
+/* INVENTORY PANEL */
+#inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;background:var(--panel);border:1px solid var(--border2);width:680px;max-width:96vw;display:none;}
+#inv-panel.open{display:flex;}
+.inv-col{flex:1;padding:16px;border-right:1px solid var(--border);}
+.inv-col:last-child{border-right:none;}
+.inv-title{font-family:var(--mono);font-size:13px;color:var(--green);letter-spacing:2px;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:6px;}
+.inv-items{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+.inv-item{background:rgba(0,0,0,0.4);border:1px solid var(--border);padding:8px 6px;text-align:center;cursor:pointer;}
+.inv-item:hover{border-color:var(--border2);}
+.inv-item-name{font-family:var(--mono);font-size:10px;color:var(--green);display:block;margin-bottom:2px;letter-spacing:.5px;}
+.inv-item-qty{font-family:var(--mono);font-size:14px;font-weight:600;color:#e2e8f0;}
+.craft-recipes{display:flex;flex-direction:column;gap:6px;}
+.recipe-row{background:rgba(0,0,0,0.4);border:1px solid var(--border);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
+.recipe-row:hover{border-color:var(--border2);}
+.recipe-row.can-craft{border-color:rgba(74,222,128,0.4);}
+.recipe-name{font-family:var(--mono);font-size:11px;color:var(--green);letter-spacing:1px;}
+.recipe-cost{font-family:var(--mono);font-size:10px;color:rgba(200,230,200,0.45);}
+.recipe-btn{font-family:var(--mono);font-size:10px;background:var(--green);color:#0a0f0a;border:none;padding:3px 10px;cursor:pointer;letter-spacing:1px;}
+.recipe-btn:disabled{background:rgba(74,222,128,0.2);color:rgba(74,222,128,0.4);cursor:not-allowed;}
+
+/* CHAT */
+#chat-wrap{position:fixed;bottom:54px;left:16px;z-index:20;width:260px;pointer-events:auto;}
+#chat-msgs{height:100px;overflow-y:auto;background:rgba(8,14,8,0.75);border:1px solid var(--border);padding:6px;display:flex;flex-direction:column;gap:2px;margin-bottom:0;}
+.chat-line{font-family:var(--mono);font-size:11px;line-height:1.3;color:var(--text);}
+.chat-line .cn{color:var(--green);font-weight:600;}
+.chat-line.sys{color:rgba(245,158,11,0.7);}
+#chat-input-row{display:flex;border:1px solid var(--border);border-top:none;}
+#chat-in{flex:1;background:rgba(0,0,0,0.6);border:none;color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 8px;outline:none;}
+#chat-send{background:rgba(74,222,128,0.15);border:none;border-left:1px solid var(--border);color:var(--green);padding:0 10px;cursor:pointer;font-size:12px;}
+
+/* CONTROLS */
+#ctrl-bar{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(8,14,8,0.9);border-top:1px solid var(--border);padding:5px 16px;display:flex;justify-content:center;gap:24px;font-family:var(--mono);font-size:10px;color:rgba(74,222,128,0.3);pointer-events:none;}
+#ctrl-bar span b{color:rgba(74,222,128,0.6);}
+
+/* DEATH */
+#death-screen{position:fixed;inset:0;z-index:80;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,0,0,0.88);}
+#death-screen.show{display:flex;}
+#death-screen h2{font-family:var(--mono);font-size:36px;color:var(--red);letter-spacing:6px;margin-bottom:10px;}
+#death-screen p{font-family:var(--mono);font-size:13px;color:rgba(239,68,68,0.5);letter-spacing:2px;}
+
+/* BUILD MODE indicator */
+#build-indicator{position:absolute;top:52px;right:16px;font-family:var(--mono);font-size:11px;color:var(--amber);background:rgba(8,14,8,0.8);border:1px solid rgba(245,158,11,0.3);padding:4px 12px;letter-spacing:1px;display:none;}
+#build-indicator.show{display:block;}
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- TITLE -->
+<div id="title-screen" class="screen active">
+  <div class="title-art">DEADZONE</div>
+  <div class="title-line"></div>
+  <div class="title-sub">Survive · Build · Fight · Together</div>
+  <br><br>
+  <button class="btn" onclick="showScreen('name-screen')">Enter the Zone</button>
+  <button class="btn outline" onclick="showScreen('name-screen')">Join Server</button>
+  <br>
+  <div style="font-family:var(--mono);font-size:10px;color:rgba(74,222,128,0.2);letter-spacing:2px;margin-top:16px;">UP TO 8 PLAYERS · CO-OP SURVIVAL</div>
+</div>
+
+<!-- NAME -->
+<div id="name-screen" class="screen">
+  <div class="name-box">
+    <h2>Identify Yourself</h2>
+    <input type="text" id="name-input" maxlength="16" placeholder="SURVIVOR" autocomplete="off"/>
+    <button class="btn" onclick="doJoin()">Enter Zone</button>
+    <button class="btn outline" onclick="showScreen('title-screen')" style="margin-top:4px;">Back</button>
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="wait-screen" class="screen">
+  <div class="wait-box">
+    <h2>Connecting...</h2>
+    <div class="pulse">▋▋▋</div>
+    <p id="wait-msg" style="font-family:var(--mono);font-size:12px;color:rgba(74,222,128,0.3);margin-top:16px;letter-spacing:2px;">Joining server...</p>
+    <button class="btn outline" onclick="cancelJoin()" style="margin-top:24px;">Cancel</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="top-bar">
+    <div class="day-info" id="day-info">DAY 1 — DAWN</div>
+    <div class="sky-bar"><div class="sky-fill" id="sky-fill" style="width:0%;background:#f59e0b;"></div></div>
+    <div class="server-info" id="server-info">0/8 SURVIVORS</div>
+  </div>
+  <div id="compass" id="compass">N</div>
+  <div id="announce"></div>
+  <div id="dmg-flash"></div>
+  <div id="build-indicator">BUILD MODE — [F] Place · [G] Remove · [TAB] Exit</div>
+  <div id="killfeed"></div>
+  <div id="crosshair"></div>
+
+  <div id="vitals">
+    <div class="vital-row">
+      <span class="vital-lbl" style="color:#ef4444;">HP</span>
+      <div class="vital-bg"><div class="vital-fill" id="hp-fill" style="width:100%;background:#ef4444;"></div></div>
+      <span class="vital-val" id="hp-val">100</span>
+    </div>
+    <div class="vital-row">
+      <span class="vital-lbl" style="color:#f59e0b;">HG</span>
+      <div class="vital-bg"><div class="vital-fill" id="hg-fill" style="width:100%;background:#f59e0b;"></div></div>
+      <span class="vital-val" id="hg-val">100</span>
+    </div>
+    <div class="vital-row">
+      <span class="vital-lbl" style="color:#60a5fa;">ST</span>
+      <div class="vital-bg"><div class="vital-fill" id="st-fill" style="width:100%;background:#60a5fa;"></div></div>
+      <span class="vital-val" id="st-val">100</span>
+    </div>
+  </div>
+
+  <div id="weapon-hud">
+    <div class="weapon-name" id="weapon-name">FISTS</div>
+    <div class="ammo-count" id="ammo-count">∞</div>
+    <div style="font-family:var(--mono);font-size:9px;color:rgba(74,222,128,0.35);margin-top:2px;letter-spacing:.5px;" id="weapon-desc">Always available</div>
+    <div class="weapon-slots">
+      <div class="wslot active" id="ws1" onclick="selectWeapon(0)" title="Fists">FST</div>
+      <div class="wslot" id="ws2" onclick="selectWeapon(1)" title="Empty">---</div>
+      <div class="wslot" id="ws3" onclick="selectWeapon(2)" title="Empty">---</div>
+      <div class="wslot" id="ws4" onclick="selectWeapon(3)" title="Empty">---</div>
+    </div>
+  </div>
+</div>
+
+<!-- INVENTORY -->
+<div id="inv-panel">
+  <div class="inv-col">
+    <div class="inv-title">INVENTORY</div>
+    <div class="inv-items" id="inv-items"></div>
+  </div>
+  <div class="inv-col">
+    <div class="inv-title">CRAFTING</div>
+    <div class="craft-recipes" id="craft-list"></div>
+  </div>
+  <div class="inv-col" style="max-width:160px;">
+    <div class="inv-title">BUILD</div>
+    <div style="font-family:var(--mono);font-size:10px;color:rgba(74,222,128,0.4);line-height:1.8;">
+      Craft items, then:<br>
+      <b style="color:var(--green);">B</b> — Build mode<br>
+      <b style="color:var(--green);">F</b> — Place block<br>
+      <b style="color:var(--green);">G</b> — Remove block<br>
+      <b style="color:var(--green);">E</b> — Loot object<br>
+      <b style="color:var(--green);">R</b> — Reload<br>
+      <b style="color:var(--green);">TAB</b> — Inventory<br>
+    </div>
+    <button class="btn outline" onclick="closeInv()" style="margin-top:12px;font-size:11px;padding:6px 16px;">Close [TAB]</button>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div id="chat-wrap" style="display:none;">
+  <div id="chat-msgs"></div>
+  <div id="chat-input-row">
+    <input id="chat-in" type="text" placeholder="Press T to chat..." maxlength="80" onkeydown="if(event.key==='Enter')sendChat()"/>
+    <button id="chat-send" onclick="sendChat()">→</button>
+  </div>
+</div>
+
+<!-- CONTROLS -->
+<div id="ctrl-bar">
+  <span><b>WASD</b> Move</span>
+  <span><b>Space</b> Jump</span>
+  <span><b>LMB</b> Shoot</span>
+  <span><b>E</b> Loot</span>
+  <span><b>B</b> Build</span>
+  <span><b>TAB</b> Inventory</span>
+  <span><b>T</b> Chat</span>
+</div>
+
+<!-- DEATH -->
+<div id="death-screen">
+  <h2>YOU DIED</h2>
+  <p>Respawning in <span id="respawn-count">10</span>s...</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
